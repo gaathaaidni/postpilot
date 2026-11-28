@@ -76,17 +76,18 @@
     function sendTelemetry(data, eventType) {
         data.event_type = eventType || 'pageview';
         var body = JSON.stringify(data);
-        if (navigator.sendBeacon) {
-            var blob = new Blob([body], { type: 'application/json' });
-            navigator.sendBeacon(endpoint, blob);
-        } else if (window.fetch) {
+        if (window.fetch) {
             fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: body,
                 keepalive: true,
-                mode: 'cors'
+                mode: 'cors',
+                credentials: 'omit'
             }).catch(function() {});
+        } else if (navigator.sendBeacon) {
+            var blob = new Blob([body], { type: 'application/json' });
+            navigator.sendBeacon(endpoint, blob);
         }
     }
 

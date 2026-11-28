@@ -2378,13 +2378,23 @@ def _is_web_intel_rate_limited(client_ip: str) -> bool:
     client_key_hash = hashlib.sha256(f"web_intel_rl_{client_ip}".encode('utf-8')).hexdigest()[:32]
     return database.check_and_increment_rate_limit(client_key_hash, window_sec=60, max_requests=120)
 
+_WEB_INTEL_APPROVED_ORIGINS = {
+    'https://gaatha.tech',
+    'https://www.gaatha.tech',
+    'https://ai.gaatha.tech',
+    'https://phoenix.gaatha.tech',
+    'https://terra.gaatha.tech',
+    'https://postpilot.gaatha.tech',
+}
+
 def _add_web_intel_cors_headers(response, origin):
-    """Sets CORS headers reflecting verified origin."""
-    if origin:
+    """Sets CORS headers reflecting only approved origins."""
+    if origin and origin in _WEB_INTEL_APPROVED_ORIGINS:
         response.headers['Access-Control-Allow-Origin'] = origin
+        response.headers['Access-Control-Allow-Credentials'] = 'true'
         response.headers['Vary'] = 'Origin'
-    else:
-        response.headers['Access-Control-Allow-Origin'] = '*'
+    elif origin:
+        response.headers['Vary'] = 'Origin'
     response.headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS'
     response.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Property-Key'
     response.headers['Access-Control-Max-Age'] = '86400'
@@ -4151,6 +4161,14 @@ def init_application():
     threading.Thread(target=_cleanup_images_worker, daemon=True, name="ImageCleanupWorker").start()
 
 init_application()
+
+@app.route('/favicon.ico')
+def favicon():
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0f172a"/><text x="16" y="22" font-size="18" font-family="sans-serif" font-weight="bold" text-anchor="middle" fill="#38bdf8">P</text></svg>'
+    resp = make_response(svg)
+    resp.headers['Content-Type'] = 'image/svg+xml'
+    resp.headers['Cache-Control'] = 'public, max-age=86400'
+    return resp
 
 if __name__ == '__main__':
     logger.info(f"Starting PostPilot in {config.APP_ENV} mode on {config.HOST}:{config.PORT}")
